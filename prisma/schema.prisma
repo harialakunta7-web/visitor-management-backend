@@ -1,0 +1,53 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  ADMIN
+  APPROVER
+  SECURITY
+}
+
+enum IndustryType {
+  ENGINEERING_COLLEGE
+  MANUFACTURING_FACTORY
+  CORPORATE_OFFICE
+  CONSTRUCTION_SITE
+  HOSPITAL_HEALTHCARE
+}
+
+model Organization {
+  id               String       @id @default(uuid())
+  name             String
+  industryType     IndustryType
+  departmentLabel  String
+  approverTitle    String
+  approvalRequired Boolean
+  numberOfGates    Int
+  createdAt        DateTime     @default(now())
+
+  users            User[]
+
+  @@map("organizations")
+}
+
+model User {
+  id              String        @id @default(uuid())
+  name            String
+  email           String        @unique
+  phone           String?
+  passwordHash    String
+  role            UserRole
+  isActive        Boolean       @default(true)
+  createdAt       DateTime      @default(now())
+
+  organizationId  String
+  organization    Organization  @relation(fields: [organizationId], references: [id])
+
+  @@map("users")
+}
