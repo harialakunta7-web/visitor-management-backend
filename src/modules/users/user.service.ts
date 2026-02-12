@@ -55,3 +55,71 @@ export const listUsersService = async (organizationId: string) => {
     orderBy: { createdAt: "desc" }
   });
 };
+export const updateUserService = async (
+  userId: string,
+  organizationId: string,
+  payload: any
+) => {
+  const existingUser = await prisma.user.findFirst({
+    where: {
+      id: userId,
+      organizationId
+    }
+  });
+
+  if (!existingUser) {
+    throw new Error("User not found");
+  }
+
+  if (existingUser.role === "ADMIN") {
+    throw new Error("Cannot update ADMIN user");
+  }
+
+  const updatedUser = await prisma.user.update({
+    where: { id: userId },
+    data: payload,
+    select: {
+      id: true,
+      name: true,
+      email: true,
+      phone: true,
+      role: true,
+      isActive: true
+    }
+  });
+
+  return updatedUser;
+};
+export const deactivateUserService = async (
+  userId: string,
+  organizationId: string
+) => {
+  const existingUser = await prisma.user.findFirst({
+    where: {
+      id: userId,
+      organizationId
+    }
+  });
+
+  if (!existingUser) {
+    throw new Error("User not found");
+  }
+
+  if (existingUser.role === "ADMIN") {
+    throw new Error("Cannot deactivate ADMIN");
+  }
+
+  const updatedUser = await prisma.user.update({
+    where: { id: userId },
+    data: { isActive: false },
+    select: {
+      id: true,
+      name: true,
+      email: true,
+      role: true,
+      isActive: true
+    }
+  });
+
+  return updatedUser;
+};

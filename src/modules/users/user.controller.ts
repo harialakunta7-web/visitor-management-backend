@@ -1,7 +1,9 @@
 import { Request, Response } from "express";
 import {
   createUserService,
-  listUsersService
+  listUsersService,
+  updateUserService,
+  deactivateUserService
 } from "./user.service";
 import { UserRole } from "@prisma/client";
 
@@ -52,5 +54,44 @@ export const listUsersController = async (
     });
   } catch (error: any) {
     res.status(400).json({ message: error.message });
+  }
+};
+export const updateUserController = async (req: any, res: any) => {
+  try {
+    const organizationId = req.user.organizationId;
+    const { id } = req.params;
+
+    const updatedUser = await updateUserService(
+      id,
+      organizationId,
+      req.body
+    );
+
+    return res.status(200).json({
+      message: "User updated successfully",
+      data: updatedUser
+    });
+  } catch (error: any) {
+    return res.status(400).json({
+      message: error.message
+    });
+  }
+};
+
+export const deactivateUserController = async (req: any, res: any) => {
+  try {
+    const organizationId = req.user.organizationId;
+    const { id } = req.params;
+
+    const result = await deactivateUserService(id, organizationId);
+
+    return res.status(200).json({
+      message: "User deactivated successfully",
+      data: result
+    });
+  } catch (error: any) {
+    return res.status(400).json({
+      message: error.message
+    });
   }
 };
