@@ -3,40 +3,32 @@ import bcrypt from "bcrypt";
 import { IndustryType } from "@prisma/client";
 import { industryConfig } from "../../utils/industryConfig";
 
-export const registerSystemService = async (payload: {
-  admin: {
-    name: string;
-    email: string;
-    phone?: string;
-    password: string;
-  };
-  organization: {
-    name: string;
-    industryType: IndustryType;
-    numberOfGates: number;
-  };
-}) => {
+export const registerSystemService = async (payload: any) => {
   const { admin, organization } = payload;
 
-  const existingAdmin = await prisma.user.findUnique({
-    where: { email: admin.email }
-  });
-
-  if (existingAdmin) {
-    throw new Error("Admin email already exists");
+  // Prevent multiple onboarding
+  const existingOrg = await prisma.organization.findFirst();
+  if (existingOrg) {
+    throw new Error("System already initialized");
   }
 
-  const existingOrgByName = await prisma.organization.findFirst({
-   where: { name: organization.name }
-  });
+  // Validate duplicate branch names inside request
+  const branchNames = organization.branches.map((b: any) =>
+    b.name.toLowerCase()
+  );
 
+  const uniqueBranchNames = new Set(branchNames);
 
-  if (existingOrgByName) {
-    throw new Error("Organization already exists");
+  if (uniqueBranchNames.size !== branchNames.length) {
+    throw new Error("Duplicate branch names in request");
   }
 
-  const config = industryConfig[organization.industryType];
+  // Get industry config
+  const config = industryConfig[
+    organization.industryType as IndustryType
+  ];
 
+  // Create Organization
   const createdOrg = await prisma.organization.create({
     data: {
       name: organization.name,
@@ -48,8 +40,26 @@ export const registerSystemService = async (payload: {
     }
   });
 
+  // Create Branches
+  const createdBranches = [];
+
+  for (const branch of organization.branches) {
+    const createdBranch = await prisma.branch.create({
+      data: {
+        name: branch.name,
+        address: branch.address,
+        branchCode: branch.branchCode,
+        organizationId: createdOrg.id
+      }
+    });
+
+    createdBranches.push(createdBranch);
+  }
+
+  // Hash password
   const passwordHash = await bcrypt.hash(admin.password, 10);
 
+  // Create Admin (no branchId)
   const createdAdmin = await prisma.user.create({
     data: {
       name: admin.name,
@@ -57,7 +67,8 @@ export const registerSystemService = async (payload: {
       phone: admin.phone,
       passwordHash,
       role: "ADMIN",
-      organizationId: createdOrg.id
+      organizationId: createdOrg.id,
+      branchId: null
     },
     select: {
       id: true,
@@ -70,6 +81,7 @@ export const registerSystemService = async (payload: {
 
   return {
     organization: createdOrg,
+    branches: createdBranches,
     admin: createdAdmin
   };
 };

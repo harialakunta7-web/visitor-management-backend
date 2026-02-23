@@ -4,8 +4,10 @@ import { UserRole } from "@prisma/client";
 
 const ACCESS_SECRET = process.env.JWT_ACCESS_SECRET!;
 
-// ✅ Local extended request type
-type AuthRequest = Request & {
+/**
+ * Extended Request Type
+ */
+export type AuthRequest = Request & {
   user: {
     userId: string;
     role: UserRole;
@@ -13,6 +15,10 @@ type AuthRequest = Request & {
   };
 };
 
+/**
+ * Authenticate Middleware
+ * Verifies JWT token and attaches user to request
+ */
 export const authenticate = (
   req: Request,
   res: Response,
@@ -28,7 +34,6 @@ export const authenticate = (
     const token = authHeader.split(" ")[1];
     const decoded = jwt.verify(token, ACCESS_SECRET) as any;
 
-    // ✅ Tell TS this request is AuthRequest
     (req as AuthRequest).user = decoded;
 
     next();
@@ -37,6 +42,9 @@ export const authenticate = (
   }
 };
 
+/**
+ * Require Admin Only
+ */
 export const requireAdmin = (
   req: Request,
   res: Response,
@@ -50,3 +58,24 @@ export const requireAdmin = (
 
   next();
 };
+
+/**
+ * Generic Role Authorization
+ */
+export const authorizeRole =
+  (roles: UserRole[]) =>
+  (req: Request, res: Response, next: NextFunction) => {
+    const authReq = req as AuthRequest;
+
+    if (!authReq.user) {
+      return res.status(401).json({ message: "Unauthorized" });
+    }
+
+    if (!roles.includes(authReq.user.role)) {
+      return res.status(403).json({
+        message: "Forbidden: Insufficient permissions"
+      });
+    }
+
+    next();
+  };

@@ -3,31 +3,13 @@ import Joi from "joi";
 export const onboardingRegisterValidator = Joi.object({
   admin: Joi.object({
     name: Joi.string().min(3).required(),
-
-    email: Joi.string()
-      .email({ tlds: { allow: false } })
-      .required(),
-
-    phone: Joi.string()
-      .pattern(/^[0-9]{10}$/)
-      .optional()
-      .messages({
-        "string.pattern.base": "Phone must be exactly 10 digits"
-      }),
-
-    password: Joi.string()
-      .min(8)
-      .pattern(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])/)
-      .required()
-      .messages({
-        "string.pattern.base":
-          "Password must contain uppercase, lowercase, number and special character"
-      })
+    email: Joi.string().email().required(),
+    phone: Joi.string().pattern(/^[0-9]{10}$/).optional(),
+    password: Joi.string().min(8).required()
   }).required(),
 
   organization: Joi.object({
     name: Joi.string().min(3).required(),
-
     industryType: Joi.string()
       .valid(
         "ENGINEERING_COLLEGE",
@@ -37,7 +19,17 @@ export const onboardingRegisterValidator = Joi.object({
         "HOSPITAL_HEALTHCARE"
       )
       .required(),
+    numberOfGates: Joi.number().integer().min(1).required(),
 
-    numberOfGates: Joi.number().integer().min(1).required()
+    branches: Joi.array()
+      .items(
+        Joi.object({
+          name: Joi.string().min(2).required(),
+          address: Joi.string().optional(),
+          branchCode: Joi.string().optional()
+        })
+      )
+      .min(1)
+      .required()
   }).required()
 });

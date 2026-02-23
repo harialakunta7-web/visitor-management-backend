@@ -9,7 +9,7 @@ export const registerSystemController = async (
     const result = await registerSystemService(req.body);
 
     return res.status(201).json({
-      message: "System setup completed successfully",
+      message: "Organization onboarding completed successfully",
       data: result
     });
   } catch (error: any) {

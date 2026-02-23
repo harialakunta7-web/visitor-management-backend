@@ -3,7 +3,7 @@ import { IndustryType } from "@prisma/client";
 export const industryConfig: Record<IndustryType, any> = {
   ENGINEERING_COLLEGE: {
     departmentLabel: "Department",
-    approverTitle: "HOD",
+    approverTitle: "HOD/Faculty",
     approvalRequired: true
   },
   MANUFACTURING_FACTORY: {
@@ -13,17 +13,17 @@ export const industryConfig: Record<IndustryType, any> = {
   },
   CORPORATE_OFFICE: {
     departmentLabel: "Department",
-    approverTitle: "Manager",
+    approverTitle: "Manager/Team Lead",
     approvalRequired: false
   },
   CONSTRUCTION_SITE: {
-    departmentLabel: "Zone",
-    approverTitle: "Site Engineer",
+    departmentLabel: "Zone/Block",
+    approverTitle: "Site Manager/ Engineer",
     approvalRequired: true
   },
   HOSPITAL_HEALTHCARE: {
-    departmentLabel: "Ward / Unit",
-    approverTitle: "Duty Doctor / Admin",
+    departmentLabel: "Department/wing",
+    approverTitle: "Department Head",
     approvalRequired: true
   }
 };

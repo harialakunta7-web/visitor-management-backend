@@ -21,6 +21,14 @@ enum IndustryType {
   HOSPITAL_HEALTHCARE
 }
 
+enum VisitStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  IN
+  EXITED
+}
+
 model Organization {
   id               String       @id @default(uuid())
   name             String
@@ -32,8 +40,26 @@ model Organization {
   createdAt        DateTime     @default(now())
 
   users            User[]
+  visits           Visit[]
+  branches         Branch[]
 
   @@map("organizations")
+}
+
+model Branch {
+  id              String        @id @default(uuid())
+  name            String
+  address         String?
+  branchCode      String?
+  createdAt       DateTime      @default(now())
+
+  organizationId  String
+  organization    Organization  @relation(fields: [organizationId], references: [id])
+
+  users           User[]
+  visits          Visit[]
+
+  @@map("branches")
 }
 
 model User {
@@ -49,5 +75,58 @@ model User {
   organizationId  String
   organization    Organization  @relation(fields: [organizationId], references: [id])
 
+  // Admin → branchId NULL
+  // Security / Approver → branchId required
+  branchId        String?
+  branch          Branch?       @relation(fields: [branchId], references: [id])
+
+  approvedVisits        Visit[] @relation("ApproverVisits")
+  createdSecurityVisits Visit[] @relation("SecurityCreatedVisits")
+
   @@map("users")
+}
+
+model Visitor {
+  id             String   @id @default(uuid())
+  name           String
+  phone          String?
+  photoUrl       String
+  idProofType    String
+  idProofNumber  String
+  createdAt      DateTime @default(now())
+
+  visits         Visit[]
+
+  @@map("visitors")
+}
+
+model Visit {
+  id                    String       @id @default(uuid())
+
+  visitorId             String
+  visitor               Visitor      @relation(fields: [visitorId], references: [id])
+
+  approverId            String
+  approver              User         @relation("ApproverVisits", fields: [approverId], references: [id])
+
+  createdBySecurityId   String
+  createdBySecurity     User         @relation("SecurityCreatedVisits", fields: [createdBySecurityId], references: [id])
+
+  organizationId        String
+  organization          Organization @relation(fields: [organizationId], references: [id])
+
+  branchId              String
+  branch                Branch       @relation(fields: [branchId], references: [id])
+
+  purpose               String
+  unit                  String
+
+  status                VisitStatus  @default(PENDING)
+
+  entryTime             DateTime?
+  exitTime              DateTime?
+
+  createdAt             DateTime     @default(now())
+
+  @@map("visits")
 }
