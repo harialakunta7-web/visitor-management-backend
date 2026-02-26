@@ -13,27 +13,32 @@ export const loginService = async (payload: {
   email: string;
   password: string;
 }) => {
+
   const user = await prisma.user.findUnique({
     where: { email: payload.email }
   });
 
-  if (!user || !user.isActive) {
-    throw new Error("Invalid email or password");
+  if (!user) {
+    throw new Error("Invalid credentials");
   }
 
-  const isValidPassword = await bcrypt.compare(
+  if (!user.isActive) {
+    throw new Error("User is deactivated");
+  }
+
+  const isPasswordValid = await bcrypt.compare(
     payload.password,
     user.passwordHash
   );
 
-  if (!isValidPassword) {
-    throw new Error("Invalid email or password");
+  if (!isPasswordValid) {
+    throw new Error("Invalid credentials");
   }
 
   const accessToken = generateAccessToken({
     userId: user.id,
-    role: user.role,
-    organizationId: user.organizationId
+    organizationId: user.organizationId,
+    role: user.role
   });
 
   const refreshToken = generateRefreshToken({
@@ -41,15 +46,15 @@ export const loginService = async (payload: {
   });
 
   return {
+    accessToken,
+    refreshToken,
     user: {
       id: user.id,
       name: user.name,
       email: user.email,
-      role: user.role
-    },
-    tokens: {
-      accessToken,
-      refreshToken
+      role: user.role,
+      organizationId: user.organizationId,
+      branchId: user.branchId
     }
   };
 };

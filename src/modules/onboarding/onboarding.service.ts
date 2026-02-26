@@ -6,13 +6,16 @@ import { industryConfig } from "../../utils/industryConfig";
 export const registerSystemService = async (payload: any) => {
   const { admin, organization } = payload;
 
-  // Prevent multiple onboarding
-  const existingOrg = await prisma.organization.findFirst();
-  if (existingOrg) {
-    throw new Error("System already initialized");
+  // 🔥 Check admin email globally unique
+  const existingAdmin = await prisma.user.findUnique({
+    where: { email: admin.email }
+  });
+
+  if (existingAdmin) {
+    throw new Error("Admin email already exists");
   }
 
-  // Validate duplicate branch names inside request
+  // 🔥 Validate duplicate branch names inside request
   const branchNames = organization.branches.map((b: any) =>
     b.name.toLowerCase()
   );
@@ -24,64 +27,65 @@ export const registerSystemService = async (payload: any) => {
   }
 
   // Get industry config
-  const config = industryConfig[
-    organization.industryType as IndustryType
-  ];
+  const config =
+    industryConfig[organization.industryType as IndustryType];
 
-  // Create Organization
-  const createdOrg = await prisma.organization.create({
-    data: {
-      name: organization.name,
-      industryType: organization.industryType,
-      departmentLabel: config.departmentLabel,
-      approverTitle: config.approverTitle,
-      approvalRequired: config.approvalRequired,
-      numberOfGates: organization.numberOfGates
-    }
-  });
-
-  // Create Branches
-  const createdBranches = [];
-
-  for (const branch of organization.branches) {
-    const createdBranch = await prisma.branch.create({
+  return prisma.$transaction(async (tx) => {
+    // 1️⃣ Create Organization
+    const createdOrg = await tx.organization.create({
       data: {
-        name: branch.name,
-        address: branch.address,
-        branchCode: branch.branchCode,
-        organizationId: createdOrg.id
+        name: organization.name,
+        industryType: organization.industryType,
+        departmentLabel: config.departmentLabel,
+        approverTitle: config.approverTitle,
+        approvalRequired: config.approvalRequired,
+        numberOfGates: organization.numberOfGates
       }
     });
 
-    createdBranches.push(createdBranch);
-  }
+    // 2️⃣ Create Branches
+    const createdBranches = [];
 
-  // Hash password
-  const passwordHash = await bcrypt.hash(admin.password, 10);
+    for (const branch of organization.branches) {
+      const createdBranch = await tx.branch.create({
+        data: {
+          name: branch.name,
+          address: branch.address,
+          branchCode: branch.branchCode,
+          organizationId: createdOrg.id
+        }
+      });
 
-  // Create Admin (no branchId)
-  const createdAdmin = await prisma.user.create({
-    data: {
-      name: admin.name,
-      email: admin.email,
-      phone: admin.phone,
-      passwordHash,
-      role: "ADMIN",
-      organizationId: createdOrg.id,
-      branchId: null
-    },
-    select: {
-      id: true,
-      name: true,
-      email: true,
-      role: true,
-      createdAt: true
+      createdBranches.push(createdBranch);
     }
-  });
 
-  return {
-    organization: createdOrg,
-    branches: createdBranches,
-    admin: createdAdmin
-  };
+    // 3️⃣ Hash password (use 12 rounds for production)
+    const passwordHash = await bcrypt.hash(admin.password, 12);
+
+    // 4️⃣ Create Admin
+    const createdAdmin = await tx.user.create({
+      data: {
+        name: admin.name,
+        email: admin.email,
+        phone: admin.phone,
+        passwordHash,
+        role: "ADMIN",
+        organizationId: createdOrg.id,
+        branchId: null
+      },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        role: true,
+        createdAt: true
+      }
+    });
+
+    return {
+      organization: createdOrg,
+      branches: createdBranches,
+      admin: createdAdmin
+    };
+  });
 };
